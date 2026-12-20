@@ -1,0 +1,15 @@
+id: web-scanner
+title: Web vulnerability scanning
+description: One address requesting many different missing pages in a short time.
+severity: low
+kinds: [http.request]
+where:
+  - field: status
+    equals: "404"
+threshold:
+  count: 40
+  window: 2m
+  group_by: [src_ip]
+  distinct: path
+suppress: 1h
+mitre: [T1595.002]

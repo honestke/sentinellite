@@ -1,0 +1,11 @@
+id: ssh-brute-force
+title: SSH brute force from one address
+description: Many failed SSH logins from a single IP address in a short time.
+severity: high
+kinds: [ssh.auth_failure, ssh.invalid_user]
+threshold:
+  count: 10
+  window: 5m
+  group_by: [src_ip]
+suppress: 1h
+mitre: [T1110.001]

@@ -1,0 +1,16 @@
+id: web-login-brute-force
+title: Web login brute force
+description: Many rejected requests to a login endpoint from one address.
+severity: high
+kinds: [http.request]
+where:
+  - field: path
+    regex: '(?i)(login|signin|auth|token|wp-login)'
+  - field: status
+    in: ["401", "403", "429"]
+threshold:
+  count: 20
+  window: 5m
+  group_by: [src_ip]
+suppress: 1h
+mitre: [T1110]

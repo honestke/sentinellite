@@ -1,0 +1,12 @@
+id: error-spike
+title: Error spike in an application
+description: An application logging errors at an unusual rate.
+severity: medium
+where:
+  - field: severity
+    in: [error, critical, alert, emergency]
+threshold:
+  count: 200
+  window: 5m
+  group_by: [host, app]
+suppress: 30m

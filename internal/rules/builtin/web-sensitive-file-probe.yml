@@ -1,0 +1,10 @@
+id: web-sensitive-file-probe
+title: Probe for sensitive files on a web server
+description: Requests for .env files, .git metadata, backups or path traversal.
+severity: medium
+kinds: [http.request]
+where:
+  - field: path
+    regex: '(?i)(/\.env|/\.git/|/\.aws/|wp-config\.php|/etc/passwd|\.\./|\.\.%2f|/phpmyadmin|\.(sql|bak|old)(\?|$))'
+suppress: 1h
+mitre: [T1595.003]

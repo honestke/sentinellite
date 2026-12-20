@@ -1,0 +1,10 @@
+id: ssh-login-from-public-ip
+title: SSH login from a public address
+description: A successful SSH login from outside private address space. Expected only via a bastion or VPN.
+severity: medium
+kinds: [ssh.login]
+where:
+  - field: src_ip
+    not_cidr: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 127.0.0.0/8, "::1/128", "fc00::/7"]
+suppress: 6h
+mitre: [T1133]

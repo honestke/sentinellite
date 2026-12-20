@@ -1,0 +1,17 @@
+id: mpesa-callback-failures
+title: M-Pesa payment callbacks failing
+description: >
+  Many failed M-Pesa (Daraja) callbacks for one application: customers may be paying
+  without orders being confirmed, or someone is sending forged callbacks.
+severity: high
+where:
+  - field: event
+    equals: mpesa_callback
+  - field: result_code
+    equals: "0"
+    not: true
+threshold:
+  count: 20
+  window: 10m
+  group_by: [app]
+suppress: 30m

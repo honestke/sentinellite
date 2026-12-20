@@ -1,0 +1,10 @@
+id: ssh-root-login
+title: Root logged in over SSH
+description: Direct root SSH logins bypass individual accountability and should be disabled.
+severity: high
+kinds: [ssh.login]
+where:
+  - field: user
+    equals: root
+suppress: 1h
+mitre: [T1078.003]

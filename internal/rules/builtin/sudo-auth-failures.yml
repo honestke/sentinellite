@@ -1,0 +1,11 @@
+id: sudo-auth-failures
+title: Repeated sudo password failures
+description: A user repeatedly failing sudo may be an attacker on a compromised account guessing the password.
+severity: medium
+kinds: [sudo.auth_failure]
+threshold:
+  count: 3
+  window: 10m
+  group_by: [host, user]
+suppress: 1h
+mitre: [T1548.003]

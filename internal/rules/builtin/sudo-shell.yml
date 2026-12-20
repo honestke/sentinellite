@@ -1,0 +1,12 @@
+id: sudo-shell
+title: Interactive root shell through sudo
+description: sudo used to start a shell as root (sudo su, sudo -i, sudo bash).
+severity: medium
+kinds: [sudo.command]
+where:
+  - field: target_user
+    equals: root
+  - field: command
+    regex: '(^|/)(su|bash|sh|zsh|dash)( -|$| \S*$)|-i$'
+suppress: 30m
+mitre: [T1548.003]

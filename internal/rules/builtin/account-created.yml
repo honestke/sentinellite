@@ -1,0 +1,7 @@
+id: account-created
+title: New local account created
+description: Attackers create accounts for persistence. Verify it matches a change request.
+severity: medium
+kinds: [account.created]
+suppress: 1m
+mitre: [T1136.001]
