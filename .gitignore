@@ -1,0 +1,9 @@
+.gotmp/
+.env
+.env.*
+deploy/tls/
+demo-logs/
+/sentinel
+/sentinel-agent
+/loggen
+*.exe
