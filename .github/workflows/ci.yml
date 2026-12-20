@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      clickhouse:
+        image: clickhouse/clickhouse-server:26.8-alpine
+        env:
+          CLICKHOUSE_USER: ci
+          CLICKHOUSE_PASSWORD: ci-only-password
+        ports: ["8123:8123"]
+        options: >-
+          --health-cmd "clickhouse-client --user ci --password ci-only-password --query 'SELECT 1'"
+          --health-interval 3s --health-timeout 3s --health-retries 30
+    env:
+      SENTINEL_TEST_CLICKHOUSE_URL: http://localhost:8123
+      SENTINEL_TEST_CLICKHOUSE_USER: ci
+      SENTINEL_TEST_CLICKHOUSE_PASSWORD: ci-only-password
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Format
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - run: go vet ./...
+      - name: staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@latest ./...
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      - name: Tests (race detector, real ClickHouse)
+        run: go test -race -count=1 -coverprofile=coverage.out ./...
+      - name: Coverage
+        run: go tool cover -func=coverage.out | tail -1
+      - name: Built-in rules are valid
+        run: go run ./cmd/sentinel rules
+
+  ansible:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Playbook syntax
+        run: |
+          pipx install ansible-core
+          ansible-galaxy collection install community.general
+          printf '[sentinel]\nlocalhost\n[agents]\nlocalhost\n' > /tmp/inventory
+          ansible-playbook -i /tmp/inventory --syntax-check deploy/ansible/site.yml
+      - name: systemd units
+        run: |
+          sudo touch /usr/local/bin/sentinel /usr/local/bin/sentinel-agent
+          sudo chmod +x /usr/local/bin/sentinel /usr/local/bin/sentinel-agent
+          systemd-analyze verify deploy/systemd/*.service
+
+  e2e:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v6
+      - run: ./scripts/demo-setup.sh
+      - name: Start the stack
+        run: docker compose up --build -d --wait clickhouse sentinel grafana || (docker compose logs && exit 1)
+      - name: Start the agent and the attack generator
+        run: docker compose up -d loggen agent
+      - name: Attacks are detected, secrets are masked, data is in ClickHouse
+        run: ./scripts/e2e.sh
+      - name: Logs
+        if: failure()
+        run: docker compose logs
+      - name: Stop
+        if: always()
+        run: docker compose down -v
