@@ -1,0 +1,39 @@
+<!-- Least privilege: the server can create its tables and write; Grafana can only read,
+     with time, memory and row limits. The built-in default user is local-only. -->
+<clickhouse>
+  <users>
+    <default>
+      <networks replace="replace">
+        <ip>::1</ip>
+        <ip>127.0.0.1</ip>
+      </networks>
+    </default>
+    <sentinel>
+      <password from_env="SENTINEL_CLICKHOUSE_PASSWORD"/>
+      <networks><ip>::/0</ip></networks>
+      <profile>default</profile>
+      <quota>default</quota>
+      <grants>
+        <query>GRANT CREATE TABLE, SELECT, INSERT ON sentinel.*</query>
+      </grants>
+    </sentinel>
+    <grafana>
+      <password from_env="GRAFANA_CLICKHOUSE_PASSWORD"/>
+      <networks><ip>::/0</ip></networks>
+      <profile>readonly_limited</profile>
+      <quota>default</quota>
+      <grants>
+        <query>GRANT SELECT ON sentinel.*</query>
+      </grants>
+    </grafana>
+  </users>
+  <profiles>
+    <readonly_limited>
+      <readonly>2</readonly>
+      <max_execution_time>30</max_execution_time>
+      <max_memory_usage>2000000000</max_memory_usage>
+      <max_result_rows>100000</max_result_rows>
+      <result_overflow_mode>break</result_overflow_mode>
+    </readonly_limited>
+  </profiles>
+</clickhouse>

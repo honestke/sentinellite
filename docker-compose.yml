@@ -1,0 +1,84 @@
+# Demo stack: ClickHouse, the SentinelLite server, an agent shipping demo logs
+# (with attacks) and Grafana. Run ./scripts/demo-setup.sh first.
+name: sentinellite
+
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8-alpine
+    environment:
+      CLICKHOUSE_DB: sentinel
+      SENTINEL_CLICKHOUSE_PASSWORD: ${SENTINEL_CLICKHOUSE_PASSWORD:?run scripts/demo-setup.sh}
+      GRAFANA_CLICKHOUSE_PASSWORD: ${GRAFANA_CLICKHOUSE_PASSWORD:?run scripts/demo-setup.sh}
+    volumes:
+      - ./deploy/clickhouse/users.xml:/etc/clickhouse-server/users.d/sentinel.xml:ro
+      - clickhouse:/var/lib/clickhouse
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--query", "SELECT 1"]
+      interval: 3s
+      retries: 40
+
+  sentinel:
+    build: .
+    environment:
+      SENTINEL_CLICKHOUSE_PASSWORD: ${SENTINEL_CLICKHOUSE_PASSWORD}
+      ADMIN_TOKEN_SHA256: ${ADMIN_TOKEN_SHA256:?run scripts/demo-setup.sh}
+      AGENT_TOKEN_SHA256: ${AGENT_TOKEN_SHA256:?run scripts/demo-setup.sh}
+    volumes:
+      - ./deploy/sentinel.yml:/etc/sentinel/sentinel.yml:ro
+      - ./deploy/rules:/etc/sentinel/rules:ro
+      - ./deploy/tls:/etc/sentinel/tls:ro
+    ports: ["127.0.0.1:8443:8443"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      clickhouse: { condition: service_healthy }
+    restart: unless-stopped
+
+  loggen:
+    build: .
+    entrypoint: ["/usr/local/bin/loggen", "-dir", "/logs", "-every", "100ms"]
+    volumes: [logs:/logs]
+    read_only: true
+    cap_drop: [ALL]
+
+  agent:
+    build: .
+    entrypoint: ["/usr/local/bin/sentinel-agent", "-config", "/etc/sentinel/agent.yml"]
+    environment:
+      SENTINEL_AGENT_TOKEN: ${SENTINEL_AGENT_TOKEN:?run scripts/demo-setup.sh}
+    volumes:
+      - ./deploy/agent.yml:/etc/sentinel/agent.yml:ro
+      - ./deploy/tls/ca.crt:/etc/sentinel/tls/ca.crt:ro
+      - logs:/logs:ro
+    tmpfs: [/tmp]
+    read_only: true
+    cap_drop: [ALL]
+    depends_on: [sentinel, loggen]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.3
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?run scripts/demo-setup.sh}
+      GF_PLUGINS_PREINSTALL_SYNC: grafana-clickhouse-datasource@4.26.0
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SECURITY_COOKIE_SECURE: "false" # true behind HTTPS
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GRAFANA_CLICKHOUSE_PASSWORD: ${GRAFANA_CLICKHOUSE_PASSWORD}
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana:/var/lib/grafana
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      clickhouse: { condition: service_healthy }
+
+volumes:
+  clickhouse:
+  logs:
+  grafana:

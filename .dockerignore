@@ -1,0 +1,7 @@
+.git
+.gotmp
+.env
+.env.*
+demo-logs
+deploy/ansible
+*.md

@@ -1,0 +1,10 @@
+# sentinel-agent config for the docker compose demo.
+server: https://sentinel:8443
+ca_file: /etc/sentinel/tls/ca.crt
+state_file: /tmp/sentinel-agent-state.json
+host: demo-web-01
+from_start: true
+files:
+  - { path: /logs/auth.log, format: syslog }
+  - { path: /logs/access.log, format: nginx }
+  - { path: /logs/app.log, format: json }
