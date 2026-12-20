@@ -1,0 +1,22 @@
+listen: ":8443"
+tls_cert: /etc/sentinel/server.crt
+tls_key: /etc/sentinel/server.key
+retention_days: {{ sentinel_retention_days | default(90) }}
+rules_dir: /etc/sentinel/rules
+clickhouse:
+  url: {{ clickhouse_url }}
+  user: sentinel
+  database: sentinel
+admin_token_sha256: ${ADMIN_TOKEN_SHA256}
+sources:
+{% for s in sentinel_sources %}
+  - name: {{ s.name }}
+    token_sha256: {{ s.token | hash('sha256') }}
+{% endfor %}
+{% if sentinel_syslog_cidrs | default([]) %}
+syslog:
+  listen: ":6514"
+  source: network
+  tls: true
+  allow_cidrs: {{ sentinel_syslog_cidrs | to_json }}
+{% endif %}

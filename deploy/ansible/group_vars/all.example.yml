@@ -1,0 +1,14 @@
+# Copy to all.yml; keep every vault_* value in an Ansible Vault file.
+sentinel_url: https://sentinel.internal.example:8443
+clickhouse_url: http://127.0.0.1:8123
+sentinel_allowed_cidrs: [10.0.0.0/8]
+sentinel_syslog_cidrs: [10.20.0.0/24]
+sentinel_sources:
+  - { name: web-servers, token: "{{ vault_agent_token }}" }
+agent_files:
+  - { path: /var/log/auth.log, format: syslog }
+  - { path: /var/log/nginx/access.log, format: nginx }
+tls_cert_file: files/server.crt
+tls_key_file: files/server.key
+tls_ca_file: files/ca.crt
+# vault_clickhouse_password, vault_admin_token, vault_agent_token: in vault.yml

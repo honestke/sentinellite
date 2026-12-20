@@ -1,0 +1,180 @@
+# Installs the SentinelLite server on the "sentinel" group and the agent on "agents".
+#   go build -trimpath -o dist/ ./cmd/sentinel ./cmd/sentinel-agent   (GOOS=linux)
+#   ansible-playbook -i inventory.ini deploy/ansible/site.yml
+# Secrets come from Ansible Vault variables (see group_vars/*.example.yml).
+- name: SentinelLite server
+  hosts: sentinel
+  become: true
+  vars:
+    sentinel_binary: "{{ playbook_dir }}/../../dist/sentinel"
+  tasks:
+    - name: Service user
+      ansible.builtin.user:
+        name: sentinel
+        system: true
+        shell: /usr/sbin/nologin
+        create_home: false
+
+    - name: Binary
+      ansible.builtin.copy:
+        src: "{{ sentinel_binary }}"
+        dest: /usr/local/bin/sentinel
+        owner: root
+        group: root
+        mode: "0755"
+      notify: Restart sentinel
+
+    - name: Config directory
+      ansible.builtin.file:
+        path: /etc/sentinel/rules
+        state: directory
+        owner: root
+        group: sentinel
+        mode: "0750"
+
+    - name: Server config
+      ansible.builtin.template:
+        src: templates/sentinel.yml.j2
+        dest: /etc/sentinel/sentinel.yml
+        owner: root
+        group: sentinel
+        mode: "0640"
+      notify: Restart sentinel
+
+    - name: Secrets (from Ansible Vault)
+      ansible.builtin.copy:
+        content: |
+          SENTINEL_CLICKHOUSE_PASSWORD={{ vault_clickhouse_password }}
+          ADMIN_TOKEN_SHA256={{ vault_admin_token | hash('sha256') }}
+        dest: /etc/sentinel/sentinel.env
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+      notify: Restart sentinel
+
+    - name: TLS certificate and key
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "/etc/sentinel/{{ item.dest }}"
+        owner: root
+        group: sentinel
+        mode: "{{ item.mode }}"
+      loop:
+        - { src: "{{ tls_cert_file }}", dest: server.crt, mode: "0644" }
+        - { src: "{{ tls_key_file }}", dest: server.key, mode: "0640" }
+      no_log: true
+      notify: Restart sentinel
+
+    - name: Systemd unit
+      ansible.builtin.copy:
+        src: ../systemd/sentinel.service
+        dest: /etc/systemd/system/sentinel.service
+        mode: "0644"
+      notify: Restart sentinel
+
+    - name: "Firewall: agents and syslog devices only"
+      community.general.ufw:
+        rule: allow
+        port: "{{ item.0 }}"
+        proto: tcp
+        src: "{{ item.1 }}"
+      loop: "{{ ['8443', '6514'] | product(sentinel_allowed_cidrs) | list }}"
+
+    - name: Running
+      ansible.builtin.systemd_service:
+        name: sentinel
+        enabled: true
+        state: started
+        daemon_reload: true
+
+  handlers:
+    - name: Restart sentinel
+      ansible.builtin.systemd_service:
+        name: sentinel
+        state: restarted
+        daemon_reload: true
+
+- name: SentinelLite agent
+  hosts: agents
+  become: true
+  vars:
+    agent_binary: "{{ playbook_dir }}/../../dist/sentinel-agent"
+  tasks:
+    - name: Agent user (reads logs through the adm group)
+      ansible.builtin.user:
+        name: sentinel-agent
+        system: true
+        groups: adm
+        append: true
+        shell: /usr/sbin/nologin
+        create_home: false
+
+    - name: Binary
+      ansible.builtin.copy:
+        src: "{{ agent_binary }}"
+        dest: /usr/local/bin/sentinel-agent
+        mode: "0755"
+      notify: Restart agent
+
+    - name: Config directory
+      ansible.builtin.file:
+        path: /etc/sentinel
+        state: directory
+        owner: root
+        group: sentinel-agent
+        mode: "0750"
+
+    - name: Agent config
+      ansible.builtin.copy:
+        dest: /etc/sentinel/agent.yml
+        owner: root
+        group: sentinel-agent
+        mode: "0640"
+        content: |
+          server: {{ sentinel_url }}
+          ca_file: /etc/sentinel/ca.crt
+          token_file: /etc/sentinel/agent.token
+          state_file: /var/lib/sentinel-agent/state.json
+          files:
+          {% for f in agent_files %}
+            - { path: {{ f.path }}, format: {{ f.format }} }
+          {% endfor %}
+      notify: Restart agent
+
+    - name: Token (from Ansible Vault)
+      ansible.builtin.copy:
+        content: "{{ vault_agent_token }}"
+        dest: /etc/sentinel/agent.token
+        owner: root
+        group: sentinel-agent
+        mode: "0640"
+      no_log: true
+      notify: Restart agent
+
+    - name: CA certificate
+      ansible.builtin.copy:
+        src: "{{ tls_ca_file }}"
+        dest: /etc/sentinel/ca.crt
+        mode: "0644"
+
+    - name: Systemd unit
+      ansible.builtin.copy:
+        src: ../systemd/sentinel-agent.service
+        dest: /etc/systemd/system/sentinel-agent.service
+        mode: "0644"
+      notify: Restart agent
+
+    - name: Running
+      ansible.builtin.systemd_service:
+        name: sentinel-agent
+        enabled: true
+        state: started
+        daemon_reload: true
+
+  handlers:
+    - name: Restart agent
+      ansible.builtin.systemd_service:
+        name: sentinel-agent
+        state: restarted
+        daemon_reload: true

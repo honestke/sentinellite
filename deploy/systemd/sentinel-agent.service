@@ -1,0 +1,45 @@
+[Unit]
+Description=SentinelLite log shipping agent
+Documentation=https://github.com/honestke/sentinellite
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# A dedicated user in the "adm" group can read /var/log/auth.log and nginx logs
+# without being root.
+User=sentinel-agent
+Group=sentinel-agent
+SupplementaryGroups=adm
+ExecStart=/usr/local/bin/sentinel-agent -config /etc/sentinel/agent.yml
+Restart=always
+RestartSec=5s
+StateDirectory=sentinel-agent
+StateDirectoryMode=0700
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadOnlyPaths=/var/log
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,48 @@
+[Unit]
+Description=SentinelLite log server
+Documentation=https://github.com/honestke/sentinellite
+After=network-online.target clickhouse-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sentinel
+Group=sentinel
+# SENTINEL_CLICKHOUSE_PASSWORD, ADMIN_TOKEN_SHA256, AGENT_TOKEN_SHA256, webhook secrets
+EnvironmentFile=/etc/sentinel/sentinel.env
+ExecStart=/usr/local/bin/sentinel serve -config /etc/sentinel/sentinel.yml
+Restart=on-failure
+RestartSec=5s
+LimitNOFILE=65536
+
+# Sandboxing: the server needs its config, the network and nothing else.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+CapabilityBoundingSet=
+AmbientCapabilities=
+# Port 6514 (syslog) and 8443 are unprivileged; no capabilities needed.
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
